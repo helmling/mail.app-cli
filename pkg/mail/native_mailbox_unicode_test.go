@@ -73,7 +73,7 @@ func TestNativeMailboxNestedUnicodeLookupPreservesIdentity(t *testing.T) {
 						if got := f.key(ref); got != "mbxp:unicode-child" {
 							t.Fatalf("resolved %s, want unicode child", got)
 						}
-						identity, path, err := n.canonicalMailbox(nativeMailboxRef{ref: ref, name: liveLeaf}, "a")
+						identity, path, _, err := n.canonicalMailbox(nativeMailboxRef{ref: ref, name: liveLeaf}, "a")
 						if err != nil {
 							t.Fatal(err)
 						}

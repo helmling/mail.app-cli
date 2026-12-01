@@ -174,11 +174,11 @@ func (n *nativeMail) attachmentMessage(account, mailbox, id string) (appleevents
 		if actualName != specialName {
 			return ref, nil
 		}
-		actualIdentity, _, e := n.canonicalMailbox(nativeMailboxRef{ref: actualBox, name: actualName}, accountID)
+		actualIdentity, _, _, e := n.canonicalMailbox(nativeMailboxRef{ref: actualBox, name: actualName}, accountID)
 		if e != nil {
 			return appleevents.Value{}, e
 		}
-		specialIdentity, _, e := n.canonicalMailbox(nativeMailboxRef{ref: special, name: specialName}, accountID)
+		specialIdentity, _, _, e := n.canonicalMailbox(nativeMailboxRef{ref: special, name: specialName}, accountID)
 		if e != nil {
 			return appleevents.Value{}, e
 		}

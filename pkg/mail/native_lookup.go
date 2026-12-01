@@ -133,6 +133,10 @@ func (n *nativeMail) mailbox(account appleevents.Value, name string) (appleevent
 
 // mailboxExact keeps a persisted mutation destination literal. Alias lookup
 // is confined to mailbox(), before an operation chooses its destination.
+// Slash-separated requests accept the index path spellings: canonical paths
+// carry the account name Mail's container chains terminate at, and accounts
+// that lift IMAP INBOX children place those mailboxes at the account's top
+// level. mailboxPathAccepts holds the comparison rules.
 func (n *nativeMail) mailboxExact(account appleevents.Value, name string) (appleevents.Value, error) {
 	refs, err := n.mailboxRefs(account)
 	if err != nil {
@@ -163,11 +167,11 @@ func (n *nativeMail) mailboxExact(account appleevents.Value, name string) (apple
 	}
 	var matches []match
 	for _, candidate := range candidates {
-		identity, path, err := n.canonicalMailbox(candidate, expectedID)
+		identity, path, accountName, err := n.canonicalMailbox(candidate, expectedID)
 		if err != nil {
 			return appleevents.Value{}, err
 		}
-		if strings.Contains(name, "/") && norm.NFC.String(candidate.name) != comparisonName && norm.NFC.String(path) != comparisonName {
+		if strings.Contains(name, "/") && norm.NFC.String(candidate.name) != comparisonName && !mailboxPathAccepts(comparisonName, path, accountName) {
 			continue
 		}
 		if !seen[identity] {
@@ -189,7 +193,7 @@ func (n *nativeMail) mailboxExact(account appleevents.Value, name string) (apple
 	if resolved.Kind != "object" && resolved.Kind != "opaque" {
 		return appleevents.Value{}, fmt.Errorf("Mail returned %s for resolved mailbox; expected object reference", resolved.Kind)
 	}
-	identity, path, err := n.canonicalMailbox(nativeMailboxRef{ref: resolved, name: selected.candidate.name}, expectedID)
+	identity, path, _, err := n.canonicalMailbox(nativeMailboxRef{ref: resolved, name: selected.candidate.name}, expectedID)
 	if err != nil {
 		return appleevents.Value{}, err
 	}
@@ -199,63 +203,102 @@ func (n *nativeMail) mailboxExact(account appleevents.Value, name string) (apple
 	return resolved, nil
 }
 
+// mailboxINBOXPrefix is the IMAP INBOX spelling Mail lifts: the envelope
+// index reports INBOX children as INBOX/X, but the scripting model places X
+// at the account's top level.
+const mailboxINBOXPrefix = "INBOX/"
+
+// mailboxPathAccepts reports whether a canonical mailbox path satisfies a
+// slash-separated request. Canonical paths read back from Mail carry the
+// account name as their leading component because container chains terminate
+// at the account; index paths never include it, so that prefix is stripped
+// before comparing. Accounts that lift IMAP INBOX children additionally
+// accept the INBOX/X spelling for the mailbox the model places at X. The
+// remaining components must still match exactly: a request for Other/X
+// never resolves to a bare X, and a canonical path without a container to
+// strip is only accepted verbatim.
+func mailboxPathAccepts(requested, canonical, accountName string) bool {
+	requested = norm.NFC.String(requested)
+	canonical = norm.NFC.String(canonical)
+	if canonical == requested {
+		return true
+	}
+	if accountName == "" {
+		return false
+	}
+	canonical = strings.TrimPrefix(canonical, norm.NFC.String(accountName)+"/")
+	if canonical == requested {
+		return true
+	}
+	if len(requested) > len(mailboxINBOXPrefix) && strings.EqualFold(requested[:len(mailboxINBOXPrefix)], mailboxINBOXPrefix) {
+		return canonical == requested[len(mailboxINBOXPrefix):]
+	}
+	return false
+}
+
 // canonicalMailbox distinguishes repeated references to one physical mailbox
 // from distinct mailboxes sharing a leaf name. Only matching candidates incur
 // owner and ancestor reads; hundreds of unrelated label leaves stay bulk reads.
-func (n *nativeMail) canonicalMailbox(candidate nativeMailboxRef, expectedAccountID string) (string, string, error) {
+// The third result names the outermost container the ancestor walk reached.
+// Mail's container chains terminate at the account, so on live Mail that is
+// the account's name — the component canonical paths carry but index paths
+// do not.
+func (n *nativeMail) canonicalMailbox(candidate nativeMailboxRef, expectedAccountID string) (string, string, string, error) {
 	actualName, err := n.stringProperty("pnam", candidate.ref)
 	if err != nil {
-		return "", "", err
+		return "", "", "", err
 	}
 	if actualName != candidate.name {
-		return "", "", fmt.Errorf("mailbox collection changed during lookup")
+		return "", "", "", fmt.Errorf("mailbox collection changed during lookup")
 	}
 	owner, err := n.get(appleevents.Property("mact", candidate.ref))
 	if err != nil {
-		return "", "", err
+		return "", "", "", err
 	}
 	if !nativeReference(owner) {
-		return "", "", fmt.Errorf("Mail returned %s for mailbox account; expected reference", owner.Kind)
+		return "", "", "", fmt.Errorf("Mail returned %s for mailbox account; expected reference", owner.Kind)
 	}
 	actualID, err := n.stringProperty("ID  ", owner)
 	if err != nil {
-		return "", "", err
+		return "", "", "", err
 	}
 	if actualID != expectedAccountID {
-		return "", "", fmt.Errorf("mailbox resolved outside requested account")
+		return "", "", "", fmt.Errorf("mailbox resolved outside requested account")
 	}
 	parts := []string{actualName}
 	current := candidate.ref
+	accountName := ""
 	for depth := 0; depth <= 32; depth++ {
 		parent, err := n.get(appleevents.Property("mbxc", current))
 		if nativeMissing(err) {
 			break
 		}
 		if err != nil {
-			return "", "", err
+			return "", "", "", err
 		}
 		if parent.Kind == "null" || ((parent.Kind == "enum" || parent.Kind == "type") && parent.Code == "msng") {
 			break
 		}
 		if parent.Kind != "object" && parent.Kind != "opaque" {
-			return "", "", fmt.Errorf("Mail returned %s for mailbox container; expected reference or missing value", parent.Kind)
+			return "", "", "", fmt.Errorf("Mail returned %s for mailbox container; expected reference or missing value", parent.Kind)
 		}
 		if depth == 32 {
-			return "", "", fmt.Errorf("mailbox container hierarchy exceeds 32 levels")
+			return "", "", "", fmt.Errorf("mailbox container hierarchy exceeds 32 levels")
 		}
 		name, err := n.stringProperty("pnam", parent)
 		if err != nil {
-			return "", "", err
+			return "", "", "", err
 		}
 		parts = append([]string{name}, parts...)
+		accountName = name
 		current = parent
 	}
 	identityParts := append([]string{expectedAccountID}, parts...)
 	identity, err := json.Marshal(identityParts)
 	if err != nil {
-		return "", "", err
+		return "", "", "", err
 	}
-	return string(identity), strings.Join(parts, "/"), nil
+	return string(identity), strings.Join(parts, "/"), accountName, nil
 }
 
 func (n *nativeMail) message(mailbox appleevents.Value, id string) (appleevents.Value, error) {
