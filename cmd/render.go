@@ -141,9 +141,9 @@ func renderMessageWithLinks(m *mail.Message, metadataOnly, allLinks bool) func(*
 }
 
 // renderMailboxes prints the mailbox table. The MAILBOX column shows the
-// mailbox name; --fzf (the printer's NoTruncate mode) shows the full path
-// instead — the unambiguous value for --mailbox and move --to when leaf
-// names repeat — with the leading directories dimmed and the leaf bright.
+// mailbox name; --fzf (the printer's NoTruncate mode) adds a dimmed PATH
+// column with the parent path, so PATH/MAILBOX reassembles the unambiguous
+// full path for --mailbox and move --to when leaf names repeat.
 func renderMailboxes(mailboxes []mail.Mailbox) func(*output.Printer) {
 	return func(p *output.Printer) {
 		if len(mailboxes) == 0 {
@@ -151,26 +151,36 @@ func renderMailboxes(mailboxes []mail.Mailbox) func(*output.Printer) {
 			return
 		}
 		headers := []string{"ACCOUNT", "MAILBOX", "UNREAD", "TOTAL"}
+		if p.NoTruncate {
+			headers = []string{"ACCOUNT", "MAILBOX", "PATH", "UNREAD", "TOTAL"}
+		}
 		rows := make([][]string, 0, len(mailboxes))
 		for _, mb := range mailboxes {
 			unread := fmt.Sprint(mb.UnreadCount)
 			if mb.UnreadCount > 0 {
 				unread = p.Bold(unread)
 			}
-			mailbox := mb.Name
-			if p.NoTruncate && mb.Path != "" && mb.Path != mb.Name {
-				// Dim the leading directories so the leaf stands out the
-				// way the name column it replaces does.
-				if idx := strings.LastIndex(mb.Path, "/"); idx >= 0 && idx+1 < len(mb.Path) {
-					mailbox = p.Dim(mb.Path[:idx+1]) + mb.Path[idx+1:]
-				} else {
-					mailbox = mb.Path
-				}
+			row := []string{mb.Account, mb.Name, unread, fmt.Sprint(mb.TotalCount)}
+			if p.NoTruncate {
+				row = []string{mb.Account, mb.Name, p.Dim(mailboxParentPath(mb)), unread, fmt.Sprint(mb.TotalCount)}
 			}
-			rows = append(rows, []string{mb.Account, mailbox, unread, fmt.Sprint(mb.TotalCount)})
+			rows = append(rows, row)
 		}
 		p.Table(headers, rows)
 	}
+}
+
+// mailboxParentPath returns the path above a mailbox's leaf: everything
+// before the last '/' of the full path, or "" for a top-level mailbox. The
+// leaf itself stays in the MAILBOX column.
+func mailboxParentPath(mb mail.Mailbox) string {
+	if mb.Path == "" || mb.Path == mb.Name {
+		return ""
+	}
+	if idx := strings.LastIndex(mb.Path, "/"); idx >= 0 {
+		return mb.Path[:idx]
+	}
+	return ""
 }
 
 func renderAccounts(accounts []mail.Account) func(*output.Printer) {
