@@ -112,10 +112,12 @@ func (c *Client) enrichArchiveMailboxes(accountName string, mailboxes []Mailbox)
 	if err != nil || !ok {
 		return mailboxes
 	}
+	archivePath := mailboxPathFromURL(archive.URL)
 	found := false
 	for i := range mailboxes {
 		if isArchiveAlias(mailboxes[i].Name) || mailboxes[i].Name == "All Mail" {
 			mailboxes[i].Name = "All Mail"
+			mailboxes[i].Path = archivePath
 			mailboxes[i].UnreadCount = archive.UnreadCount
 			mailboxes[i].TotalCount = archive.TotalCount
 			found = true
@@ -124,6 +126,7 @@ func (c *Client) enrichArchiveMailboxes(accountName string, mailboxes []Mailbox)
 	if !found {
 		mailboxes = append(mailboxes, Mailbox{
 			Name:        "All Mail",
+			Path:        archivePath,
 			UnreadCount: archive.UnreadCount,
 			TotalCount:  archive.TotalCount,
 			Account:     accountName,
@@ -180,8 +183,20 @@ JSON.stringify(result);
 	if err := c.runJXAJSON(script, defaultAutomationTimeout, "mailboxes", &mailboxes); err != nil {
 		return nil, err
 	}
+	fillMailboxPaths(mailboxes)
 
 	return mailboxes, nil
+}
+
+// fillMailboxPaths records the full path for mailboxes listed without one.
+// The legacy automation fallback enumerates only top-level mailboxes, whose
+// path from the account root is the leaf name itself.
+func fillMailboxPaths(mailboxes []Mailbox) {
+	for i := range mailboxes {
+		if mailboxes[i].Path == "" {
+			mailboxes[i].Path = mailboxes[i].Name
+		}
+	}
 }
 
 func (c *Client) parseMailboxes(_ string) ([]Mailbox, error) {

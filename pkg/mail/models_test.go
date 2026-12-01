@@ -6,6 +6,31 @@ import (
 	"testing"
 )
 
+func TestMailboxJSONCarriesOptionalPath(t *testing.T) {
+	encoded, err := json.Marshal(Mailbox{Name: "INBOX"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(encoded, &fields); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := fields["path"]; ok {
+		t.Fatalf("mailbox without a path must omit the field: %s", encoded)
+	}
+	encoded, err = json.Marshal(Mailbox{Name: "INBOX", Path: "Projects/INBOX", Account: "Work"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var decoded Mailbox
+	if err := json.Unmarshal(encoded, &decoded); err != nil {
+		t.Fatal(err)
+	}
+	if decoded.Path != "Projects/INBOX" {
+		t.Fatalf("path = %q, want Projects/INBOX", decoded.Path)
+	}
+}
+
 func TestMessageMarshalJSONLinkInventory(t *testing.T) {
 	link := MessageLink{URL: "https://example.test/"}
 	for _, tt := range []struct {

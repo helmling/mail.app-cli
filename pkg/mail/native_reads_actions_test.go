@@ -280,6 +280,30 @@ func TestNativeReadAccountsCacheAndMailboxScope(t *testing.T) {
 	}
 }
 
+func TestNativeMailboxesReportLeafNameAndPath(t *testing.T) {
+	f := newNativeReadFixture()
+	c := fixtureClient(t, f)
+	f.boxes["mbxp:archive"] = []appleevents.Value{fixtureRef("mbxp", "receipts")}
+	f.properties["mbxp:receipts"] = map[string]appleevents.Value{"pnam": appleevents.String("Receipts"), "mbuc": appleevents.Int(0)}
+	mailboxes, err := c.nativeMailboxes("Personal")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []struct{ name, path string }{
+		{"INBOX", "INBOX"},
+		{"All Mail", "All Mail"},
+		{"Receipts", "All Mail/Receipts"},
+	}
+	if len(mailboxes) != len(want) {
+		t.Fatalf("mailboxes = %#v, want %d rows", mailboxes, len(want))
+	}
+	for i, tc := range want {
+		if mailboxes[i].Name != tc.name || mailboxes[i].Path != tc.path {
+			t.Fatalf("mailbox %d = %q/%q, want name %q with path %q", i, mailboxes[i].Name, mailboxes[i].Path, tc.name, tc.path)
+		}
+	}
+}
+
 func TestNativeReadLookupAmbiguityAndExactID(t *testing.T) {
 	f := newNativeReadFixture()
 	c := fixtureClient(t, f)

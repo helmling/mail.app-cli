@@ -17,7 +17,12 @@ type Account struct {
 }
 
 type Mailbox struct {
-	Name        string `json:"name"`
+	Name string `json:"name"`
+	// Path is the full mailbox path below the account root, with each
+	// component percent-decoded. It equals Name for a top-level mailbox and
+	// is the value to pass to --mailbox and move --to when the same leaf
+	// name exists in more than one folder.
+	Path        string `json:"path,omitempty"`
 	UnreadCount int    `json:"unreadCount"`
 	TotalCount  int    `json:"totalCount"`
 	Account     string `json:"account"`

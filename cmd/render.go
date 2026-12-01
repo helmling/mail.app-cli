@@ -146,15 +146,33 @@ func renderMailboxes(mailboxes []mail.Mailbox) func(*output.Printer) {
 			p.Line("%s", p.Dim("no mailboxes"))
 			return
 		}
+		// A PATH column appears only when some mailbox is nested, so the
+		// common table stays as compact as before. The path is the unambiguous
+		// value for --mailbox and move --to when leaf names repeat.
+		paths := false
+		for _, mb := range mailboxes {
+			if mb.Path != "" && mb.Path != mb.Name {
+				paths = true
+				break
+			}
+		}
+		headers := []string{"ACCOUNT", "MAILBOX", "UNREAD", "TOTAL"}
+		if paths {
+			headers = []string{"ACCOUNT", "MAILBOX", "PATH", "UNREAD", "TOTAL"}
+		}
 		rows := make([][]string, 0, len(mailboxes))
 		for _, mb := range mailboxes {
 			unread := fmt.Sprint(mb.UnreadCount)
 			if mb.UnreadCount > 0 {
 				unread = p.Bold(unread)
 			}
-			rows = append(rows, []string{mb.Account, mb.Name, unread, fmt.Sprint(mb.TotalCount)})
+			row := []string{mb.Account, mb.Name, unread, fmt.Sprint(mb.TotalCount)}
+			if paths {
+				row = []string{mb.Account, mb.Name, mb.Path, unread, fmt.Sprint(mb.TotalCount)}
+			}
+			rows = append(rows, row)
 		}
-		p.Table([]string{"ACCOUNT", "MAILBOX", "UNREAD", "TOTAL"}, rows)
+		p.Table(headers, rows)
 	}
 }
 

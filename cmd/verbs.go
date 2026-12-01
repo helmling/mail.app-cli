@@ -279,7 +279,7 @@ func (a *application) buildVerbsCommands() {
 		annotationAgentNotes: "delete moves to Trash through Mail.app; it does not purge. Preview with --dry-run. The message gets a new ID in Trash.",
 	}
 	a.moveCmd.Annotations = map[string]string{
-		annotationAgentNotes: "--to takes a mailbox name in the same account. Use 'mailboxes list' to see names. Mail.app assigns the moved message a new ID in the target mailbox.",
+		annotationAgentNotes: "--to takes a mailbox name or full path in the same account; pass the full 'path' from 'mailboxes list' when the same leaf name exists in more than one folder. Mail.app assigns the moved message a new ID in the target mailbox.",
 	}
 	addGmailLabelHelp(a.archiveCmd)
 	addGmailLabelHelp(a.moveCmd)

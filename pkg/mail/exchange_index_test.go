@@ -104,6 +104,30 @@ func TestIndexMailboxInboxAliasPreservesListedNameAndCounts(t *testing.T) {
 	}
 }
 
+func TestIndexMailboxesReportLeafNameAndFullPath(t *testing.T) {
+	client, _ := exchangeSQLiteFixture(t, `
+	insert into mailboxes(rowid,url) values
+	 (1,'imap://ABC/%5BGmail%5D/All%20Mail'),
+	 (2,'imap://ABC/Entwu%CC%88rfe'),
+	 (3,'imap://ABC/INBOX'),
+	 (4,'imap://ABC/Projects/INBOX');`)
+	mailboxes, ok, err := client.getMailboxesFromIndex(Account{ID: "ABC", Name: "Work"})
+	if err != nil || !ok || len(mailboxes) != 4 {
+		t.Fatalf("list: %+v, %v, %v", mailboxes, ok, err)
+	}
+	want := []struct{ name, path string }{
+		{"All Mail", "[Gmail]/All Mail"},
+		{"Entwu\u0308rfe", "Entwu\u0308rfe"},
+		{"INBOX", "INBOX"},
+		{"INBOX", "Projects/INBOX"},
+	}
+	for i, tc := range want {
+		if mailboxes[i].Name != tc.name || mailboxes[i].Path != tc.path {
+			t.Fatalf("mailbox %d = %q/%q, want name %q with path %q", i, mailboxes[i].Name, mailboxes[i].Path, tc.name, tc.path)
+		}
+	}
+}
+
 func exchangeSQLiteFixture(t *testing.T, data string) (*Client, string) {
 	t.Helper()
 	c, log := snapshotSQLiteFixture(t, data)

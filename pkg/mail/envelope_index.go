@@ -136,6 +136,31 @@ func mailboxLeafFromURL(rawURL string) string {
 	return leaf
 }
 
+// mailboxPathFromURL returns the full mailbox path below the URL authority,
+// with each component percent-decoded, preserving the indexed spelling. It is
+// the value mailboxes report as path and accept as --mailbox. Splitting on
+// '/' before decoding keeps an escaped separator from splitting one component
+// into two; a component that fails to decode is kept raw, like
+// mailboxLeafFromURL.
+func mailboxPathFromURL(rawURL string) string {
+	rest := rawURL
+	if idx := strings.Index(rest, "://"); idx >= 0 {
+		rest = rest[idx+3:]
+	}
+	if idx := strings.Index(rest, "/"); idx >= 0 {
+		rest = rest[idx+1:]
+	} else {
+		return ""
+	}
+	components := strings.Split(rest, "/")
+	for i, component := range components {
+		if decoded, err := url.PathUnescape(component); err == nil {
+			components[i] = decoded
+		}
+	}
+	return strings.Join(components, "/")
+}
+
 func normalizeMailboxAlias(name string) string {
 	name = strings.TrimSpace(strings.ToLower(name))
 	name = strings.Trim(name, "/")
@@ -418,6 +443,7 @@ order by url;
 		}
 		mailboxes = append(mailboxes, Mailbox{
 			Name:        name,
+			Path:        mailboxPathFromURL(row.URL),
 			UnreadCount: row.UnreadCount,
 			TotalCount:  row.TotalCount,
 			Account:     account.Name,

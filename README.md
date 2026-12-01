@@ -368,6 +368,8 @@ matches complete subjects.
 
 The mailbox default applies to the commands that read one mailbox: `messages list`, `messages batch` selectors, `threads`, `export`, `import`, and `rules apply`. The unified inbox views (`inbox`, `unread`, `messages inbox`, and `messages unread`) respect the resolved scope: an account from `--account`, `MAIL_APP_CLI_ACCOUNT`, or config limits the view to that account's INBOX; a mailbox from `--mailbox`, `MAIL_APP_CLI_MAILBOX`, or config limits it to that mailbox. A mailbox scope needs an account, so the CLI uses the only enabled account when there is one or asks you to choose when there are several. With no configured account or mailbox, these views merge INBOX across enabled accounts. `search` and `sync` only narrow to a mailbox when `-m` is on the command line, and ID-driven verbs never use the default to guess where a message is.
 
+Mailbox arguments accept a leaf name or a full path from the account root, like `Projects/Receipts`. `mailboxes list` reports both: `name` is the leaf, `path` is the full path, and a PATH column appears in the table whenever a mailbox is nested. When the same leaf name exists in more than one folder, pass the `path` to `--mailbox` or `move --to`; a name alone is ambiguous there.
+
 ```bash
 mail-app-cli config set account "Example Account"
 mail-app-cli config show

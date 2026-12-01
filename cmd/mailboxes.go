@@ -13,11 +13,12 @@ import (
 // mailboxCacheKey returns a filename-safe, collision-free key for a scoped
 // mailbox listing. Versioning keeps the old lossy sanitized-key namespace out
 // of service so a cache entry for one account cannot be reused by another.
+// v3 adds the full mailbox path, so older entries without it are never served.
 func mailboxCacheKey(account string) string {
 	if account == "" {
-		return "mailboxes"
+		return "mailboxes-v3"
 	}
-	return "mailboxes-account-v2-" + base64.RawURLEncoding.EncodeToString([]byte(account))
+	return "mailboxes-account-v3-" + base64.RawURLEncoding.EncodeToString([]byte(account))
 }
 
 func accountOrAll(account string) string {
@@ -41,7 +42,7 @@ func (a *application) buildMailboxesCommands() {
 		Use:   "list",
 		Short: "List mailboxes for all accounts, or one with --account",
 		Annotations: map[string]string{
-			annotationAgentNotes: "Counts come from the Envelope Index when readable. 'name' is what --mailbox and 'move --to' expect. Gmail's archive is named 'All Mail'.",
+			annotationAgentNotes: "Counts come from the Envelope Index when readable. 'path' is the full mailbox path below the account root; pass it to --mailbox and 'move --to' when the same name exists in more than one folder, otherwise 'name' works too. Gmail's archive is named 'All Mail'.",
 		},
 		RunE: func(cmd *cobra.Command, args []string) error {
 			account := a.resolved.Account.Value

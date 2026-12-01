@@ -174,7 +174,7 @@ func (n *nativeMail) mailboxes(account string) ([]Mailbox, error) {
 		if count.Kind != "int" {
 			return nil, fmt.Errorf("Mail returned %s for message count; expected integer", count.Kind)
 		}
-		result = append(result, Mailbox{Name: box.path, UnreadCount: int(unread), TotalCount: int(count.Number), Account: account})
+		result = append(result, Mailbox{Name: box.name, Path: box.path, UnreadCount: int(unread), TotalCount: int(count.Number), Account: account})
 	}
 	return result, nil
 }
