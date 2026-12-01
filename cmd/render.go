@@ -142,8 +142,8 @@ func renderMessageWithLinks(m *mail.Message, metadataOnly, allLinks bool) func(*
 
 // renderMailboxes prints the mailbox table. The MAILBOX column shows the
 // mailbox name; --fzf (the printer's NoTruncate mode) adds a dimmed PATH
-// column with the parent path, so PATH/MAILBOX reassembles the unambiguous
-// full path for --mailbox and move --to when leaf names repeat.
+// column with the full path — the unambiguous value for --mailbox and
+// move --to when leaf names repeat.
 func renderMailboxes(mailboxes []mail.Mailbox) func(*output.Printer) {
 	return func(p *output.Printer) {
 		if len(mailboxes) == 0 {
@@ -162,25 +162,16 @@ func renderMailboxes(mailboxes []mail.Mailbox) func(*output.Printer) {
 			}
 			row := []string{mb.Account, mb.Name, unread, fmt.Sprint(mb.TotalCount)}
 			if p.NoTruncate {
-				row = []string{mb.Account, mb.Name, p.Dim(mailboxParentPath(mb)), unread, fmt.Sprint(mb.TotalCount)}
+				path := mb.Path
+				if path == "" {
+					path = mb.Name
+				}
+				row = []string{mb.Account, mb.Name, p.Dim(path), unread, fmt.Sprint(mb.TotalCount)}
 			}
 			rows = append(rows, row)
 		}
 		p.Table(headers, rows)
 	}
-}
-
-// mailboxParentPath returns the path above a mailbox's leaf: everything
-// before the last '/' of the full path, or "" for a top-level mailbox. The
-// leaf itself stays in the MAILBOX column.
-func mailboxParentPath(mb mail.Mailbox) string {
-	if mb.Path == "" || mb.Path == mb.Name {
-		return ""
-	}
-	if idx := strings.LastIndex(mb.Path, "/"); idx >= 0 {
-		return mb.Path[:idx]
-	}
-	return ""
 }
 
 func renderAccounts(accounts []mail.Account) func(*output.Printer) {

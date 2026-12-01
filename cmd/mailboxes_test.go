@@ -58,8 +58,8 @@ func TestRenderMailboxesShowsPathOnlyUnderFZF(t *testing.T) {
 		t.Fatalf("the default table must keep the MAILBOX column with names:\n%s", table)
 	}
 
-	// --fzf adds a PATH column with the parent path; the leaf stays in the
-	// MAILBOX column.
+	// --fzf adds a PATH column with the full path, including the leaf; the
+	// MAILBOX column keeps the name.
 	table = render(listing, true)
 	if !strings.Contains(table, "PATH") {
 		t.Fatalf("--fzf must show the PATH column:\n%s", table)
@@ -67,31 +67,35 @@ func TestRenderMailboxesShowsPathOnlyUnderFZF(t *testing.T) {
 	if strings.Index(table, "MAILBOX") > strings.Index(table, "PATH") {
 		t.Fatalf("MAILBOX must precede PATH under --fzf:\n%s", table)
 	}
-	if !strings.Contains(table, "Projects") || !strings.Contains(table, "All Mail") {
-		t.Fatalf("--fzf must show the parent path and the leaf name:\n%s", table)
+	if !strings.Contains(table, "Projects/INBOX") {
+		t.Fatalf("--fzf must show the full path in the PATH column:\n%s", table)
 	}
 }
 
-func TestRenderMailboxesFZFDimsPathColumn(t *testing.T) {
+func TestRenderMailboxesFZFDimsFullPathColumn(t *testing.T) {
 	var b bytes.Buffer
 	renderMailboxes([]mail.Mailbox{
 		{Name: "INBOX", Path: "Projects/INBOX", Account: "Work"},
 		{Name: "Receipts", Path: "Projects/Deep/Receipts", Account: "Work"},
 		{Name: "All Mail", Path: "[Gmail]/All Mail", Account: "Work"},
 		{Name: "INBOX", Path: "INBOX", Account: "Work"},
+		{Name: "All Mail", Account: "Work"},
 	})(&output.Printer{Out: &b, Color: true, NoTruncate: true})
 	table := b.String()
-	if !strings.Contains(table, "\x1b[2mProjects\x1b[0m") {
-		t.Fatalf("the parent path must be dimmed: %q", table)
+	for _, want := range []string{
+		"\x1b[2mProjects/INBOX\x1b[0m",
+		"\x1b[2mProjects/Deep/Receipts\x1b[0m",
+		"\x1b[2m[Gmail]/All Mail\x1b[0m",
+		"\x1b[2mINBOX\x1b[0m",
+		"\x1b[2mAll Mail\x1b[0m",
+	} {
+		if !strings.Contains(table, want) {
+			t.Fatalf("the PATH cell %q must be dimmed in full: %q", want, table)
+		}
 	}
-	if !strings.Contains(table, "\x1b[2mProjects/Deep\x1b[0m") {
-		t.Fatalf("a nested parent path must be dimmed whole: %q", table)
-	}
-	if !strings.Contains(table, "\x1b[2m[Gmail]\x1b[0m") {
-		t.Fatalf("the Gmail parent must be dimmed: %q", table)
-	}
-	// MAILBOX stays bright, and a top-level mailbox has an empty PATH cell.
-	if strings.Contains(table, "\x1b[2mINBOX") || strings.Contains(table, "\x1b[2mAll Mail") {
-		t.Fatalf("mailbox names must not be dimmed: %q", table)
+	// Only the PATH cells dim — names and headers stay bright: one dim
+	// sequence per row, no more.
+	if strings.Count(table, "\x1b[2m") != 5 {
+		t.Fatalf("exactly the PATH cells must be dimmed: %q", table)
 	}
 }
