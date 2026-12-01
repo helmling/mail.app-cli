@@ -36,30 +36,42 @@ func TestMailboxCacheKeyIsDeterministicAndVersioned(t *testing.T) {
 	}
 }
 
-func TestRenderMailboxesPathColumnAppearsOnlyWhenNested(t *testing.T) {
-	render := func(mailboxes []mail.Mailbox) string {
+func TestRenderMailboxesShowsPathWithFZFSplit(t *testing.T) {
+	render := func(mailboxes []mail.Mailbox, fzf bool) string {
 		var b bytes.Buffer
-		renderMailboxes(mailboxes)(&output.Printer{Out: &b})
+		renderMailboxes(mailboxes)(&output.Printer{Out: &b, NoTruncate: fzf})
 		return b.String()
 	}
 
-	flat := []mail.Mailbox{
-		{Name: "INBOX", Path: "INBOX", Account: "Work", UnreadCount: 1, TotalCount: 2},
-		{Name: "All Mail", Account: "Work"},
-	}
-	if table := render(flat); strings.Contains(table, "PATH") {
-		t.Fatalf("a listing without nested mailboxes must keep the compact table:\n%s", table)
-	}
-
-	nested := []mail.Mailbox{
+	listing := []mail.Mailbox{
 		{Name: "INBOX", Path: "INBOX", Account: "Work", UnreadCount: 1, TotalCount: 2},
 		{Name: "INBOX", Path: "Projects/INBOX", Account: "Work"},
+		{Name: "All Mail", Account: "Work"},
 	}
-	table := render(nested)
-	if !strings.Contains(table, "PATH") {
-		t.Fatalf("a listing with nested mailboxes must show the PATH column:\n%s", table)
+
+	// The default table keeps a single mailbox column showing the full path,
+	// falling back to the name when no path is known.
+	table := render(listing, false)
+	if strings.Contains(table, "PATH") {
+		t.Fatalf("the default table must keep a single mailbox column:\n%s", table)
 	}
 	if !strings.Contains(table, "Projects/INBOX") {
-		t.Fatalf("nested path missing from the table:\n%s", table)
+		t.Fatalf("the mailbox column must show the full path:\n%s", table)
+	}
+	if !strings.Contains(table, "All Mail") {
+		t.Fatalf("a mailbox without a path must fall back to its name:\n%s", table)
+	}
+
+	// --fzf splits the leaf name and the full path into two columns so a
+	// picker can read either.
+	table = render(listing, true)
+	if !strings.Contains(table, "PATH") {
+		t.Fatalf("--fzf must show the PATH column:\n%s", table)
+	}
+	if strings.Index(table, "MAILBOX") > strings.Index(table, "PATH") {
+		t.Fatalf("MAILBOX must precede PATH under --fzf:\n%s", table)
+	}
+	if !strings.Contains(table, "Projects/INBOX") {
+		t.Fatalf("--fzf must show the full path:\n%s", table)
 	}
 }
