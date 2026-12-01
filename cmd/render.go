@@ -141,9 +141,9 @@ func renderMessageWithLinks(m *mail.Message, metadataOnly, allLinks bool) func(*
 }
 
 // renderMailboxes prints the mailbox table. The MAILBOX column shows the
-// full path — the unambiguous value for --mailbox and move --to when leaf
-// names repeat. --fzf (the printer's NoTruncate mode) adds the leaf name as
-// its own column so a picker can read either.
+// mailbox name; --fzf (the printer's NoTruncate mode) shows the full path
+// instead — the unambiguous value for --mailbox and move --to when leaf
+// names repeat.
 func renderMailboxes(mailboxes []mail.Mailbox) func(*output.Printer) {
 	return func(p *output.Printer) {
 		if len(mailboxes) == 0 {
@@ -151,24 +151,20 @@ func renderMailboxes(mailboxes []mail.Mailbox) func(*output.Printer) {
 			return
 		}
 		headers := []string{"ACCOUNT", "MAILBOX", "UNREAD", "TOTAL"}
-		if p.NoTruncate {
-			headers = []string{"ACCOUNT", "MAILBOX", "PATH", "UNREAD", "TOTAL"}
-		}
 		rows := make([][]string, 0, len(mailboxes))
 		for _, mb := range mailboxes {
 			unread := fmt.Sprint(mb.UnreadCount)
 			if mb.UnreadCount > 0 {
 				unread = p.Bold(unread)
 			}
-			path := mb.Path
-			if path == "" {
-				path = mb.Name
-			}
-			row := []string{mb.Account, path, unread, fmt.Sprint(mb.TotalCount)}
+			mailbox := mb.Name
 			if p.NoTruncate {
-				row = []string{mb.Account, mb.Name, path, unread, fmt.Sprint(mb.TotalCount)}
+				mailbox = mb.Path
+				if mailbox == "" {
+					mailbox = mb.Name
+				}
 			}
-			rows = append(rows, row)
+			rows = append(rows, []string{mb.Account, mailbox, unread, fmt.Sprint(mb.TotalCount)})
 		}
 		p.Table(headers, rows)
 	}
