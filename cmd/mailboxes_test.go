@@ -68,3 +68,23 @@ func TestRenderMailboxesShowsPathOnlyUnderFZF(t *testing.T) {
 		t.Fatalf("--fzf must show the full path in the MAILBOX column:\n%s", table)
 	}
 }
+
+func TestRenderMailboxesFZFDimsLeadingPath(t *testing.T) {
+	var b bytes.Buffer
+	renderMailboxes([]mail.Mailbox{
+		{Name: "INBOX", Path: "Projects/INBOX", Account: "Work"},
+		{Name: "All Mail", Path: "[Gmail]/All Mail", Account: "Work"},
+		{Name: "INBOX", Path: "INBOX", Account: "Work"},
+	})(&output.Printer{Out: &b, Color: true, NoTruncate: true})
+	table := b.String()
+	if !strings.Contains(table, "\x1b[2mProjects/\x1b[0mINBOX") {
+		t.Fatalf("leading directories must be dimmed, the leaf bright: %q", table)
+	}
+	if !strings.Contains(table, "\x1b[2m[Gmail]/\x1b[0mAll Mail") {
+		t.Fatalf("the Gmail prefix must be dimmed: %q", table)
+	}
+	// A top-level path is the leaf itself; nothing dims.
+	if strings.Contains(table, "\x1b[2mINBOX") {
+		t.Fatalf("a top-level mailbox must not dim its name: %q", table)
+	}
+}

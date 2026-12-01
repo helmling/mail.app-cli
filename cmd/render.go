@@ -143,7 +143,7 @@ func renderMessageWithLinks(m *mail.Message, metadataOnly, allLinks bool) func(*
 // renderMailboxes prints the mailbox table. The MAILBOX column shows the
 // mailbox name; --fzf (the printer's NoTruncate mode) shows the full path
 // instead — the unambiguous value for --mailbox and move --to when leaf
-// names repeat.
+// names repeat — with the leading directories dimmed and the leaf bright.
 func renderMailboxes(mailboxes []mail.Mailbox) func(*output.Printer) {
 	return func(p *output.Printer) {
 		if len(mailboxes) == 0 {
@@ -158,10 +158,13 @@ func renderMailboxes(mailboxes []mail.Mailbox) func(*output.Printer) {
 				unread = p.Bold(unread)
 			}
 			mailbox := mb.Name
-			if p.NoTruncate {
-				mailbox = mb.Path
-				if mailbox == "" {
-					mailbox = mb.Name
+			if p.NoTruncate && mb.Path != "" && mb.Path != mb.Name {
+				// Dim the leading directories so the leaf stands out the
+				// way the name column it replaces does.
+				if idx := strings.LastIndex(mb.Path, "/"); idx >= 0 && idx+1 < len(mb.Path) {
+					mailbox = p.Dim(mb.Path[:idx+1]) + mb.Path[idx+1:]
+				} else {
+					mailbox = mb.Path
 				}
 			}
 			rows = append(rows, []string{mb.Account, mailbox, unread, fmt.Sprint(mb.TotalCount)})
